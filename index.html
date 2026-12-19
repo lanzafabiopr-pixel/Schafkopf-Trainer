@@ -35,13 +35,13 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .top{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:baseline;justify-content:space-between}
 .top h1{font-size:clamp(32px,5vw,48px)}
 .seat{font-weight:600;background:rgba(255,255,255,.12);border-radius:99px;padding:4px 14px;font-size:15px}
-.hand{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px;margin:22px 0 20px;max-width:860px}
+.hand{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:12px;margin:22px 0 20px;max-width:1040px}
 @media(max-width:640px){.hand{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .card{position:relative;aspect-ratio:5/8;background:#fbf8ef;border-radius:10px;box-shadow:0 4px 0 rgba(0,0,0,.25),0 8px 18px rgba(0,0,0,.25);color:#222;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px;border:2px solid transparent;transition:transform .15s}
-.card .r{position:absolute;top:5px;left:8px;font:700 clamp(17px,2.6vw,24px)/1 "Barlow Condensed",sans-serif}
-.card .r2{position:absolute;bottom:5px;right:8px;font:700 clamp(17px,2.6vw,24px)/1 "Barlow Condensed",sans-serif;transform:rotate(180deg)}
-.card svg{width:58%;height:auto}
-.card .nm{font-size:12px;color:#555;margin-top:4px;text-align:center;line-height:1.1}
+.card .r{position:absolute;top:5px;left:8px;font:700 clamp(18px,2.8vw,28px)/1 "Barlow Condensed",sans-serif}
+.card .r2{position:absolute;bottom:5px;right:8px;font:700 clamp(18px,2.8vw,28px)/1 "Barlow Condensed",sans-serif;transform:rotate(180deg)}
+.card svg{width:62%;height:auto}
+.card .nm{font-size:13px;color:#555;margin-top:4px;text-align:center;line-height:1.1}
 .card.tr{border-color:var(--gold)}
 .card.hi{background:#fff3c4}
 .bids{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:8px}
@@ -51,6 +51,19 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .bids details.tout{width:100%;border:0;padding:0}
 .bids details.tout summary::before{content:"▸";margin-right:6px}.bids details.tout[open] summary::before{content:"▾"}
 .bids details.tout summary{cursor:pointer;min-height:36px;display:flex;align-items:center;font:inherit;font-size:14px}
+/* Ansagen kompakt, Weiter groß */
+.bids{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;align-items:center;max-width:860px}
+.bids .grp{display:contents}
+.bids .gl{font-size:13px;opacity:.85;white-space:nowrap}
+.bids .bb{display:flex;flex-wrap:wrap;gap:6px}
+.bids .bid{min-height:36px;padding:4px 12px;font-size:15px}
+.bids details.tout{grid-column:1/-1;display:block}
+.bids details.tout .bb{margin-top:4px}
+.bids .wrow{grid-column:1/-1;margin-top:8px;max-width:560px}
+.bids .bid.weiter{width:100%;min-height:58px;font-size:22px;font-family:"Barlow Condensed",Barlow,sans-serif;letter-spacing:.5px;background:#fbf8ef;color:#173a28;border-color:#fbf8ef;box-shadow:0 3px 0 rgba(0,0,0,.25)}
+.bids .bid.weiter:hover:not(:disabled){background:#fff}
+.bids .bid.weiter.sel{background:var(--gold);border-color:var(--gold);color:#1c1a10}
+.bids .bid.weiter:disabled{opacity:.45}
 .mbar{display:none}
 .bid{min-height:44px;padding:8px 14px;border-radius:10px;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:var(--feltInk);cursor:pointer;font-weight:600}
 .bid:hover:not(:disabled){background:rgba(255,255,255,.2)}
@@ -59,7 +72,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .bid.best{outline:3px solid #8ff0b0;outline-offset:2px}
 .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
 .btn{min-height:44px;padding:8px 18px;border-radius:10px;border:0;background:#fbf8ef;color:#173a28;font-weight:700;cursor:pointer}
-.btn.ghost{background:transparent;color:var(--feltInk);border:2px solid rgba(255,255,255,.4)}
+.btn.ghost{background:transparent;color:var(--feltInk);border:1px solid rgba(255,255,255,.3);font-weight:600;font-size:14px;min-height:38px;padding:4px 12px}
 button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .prog{height:8px;border-radius:99px;background:rgba(255,255,255,.15);overflow:hidden;margin-top:16px;max-width:860px}
 .prog i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
@@ -111,6 +124,7 @@ summary{cursor:pointer;font:700 22px/1.2 "Barlow Condensed",sans-serif;min-heigh
 code{overflow-wrap:anywhere}
 pre{overflow-x:auto;background:var(--panel);padding:12px;border-radius:8px;font-size:13px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:380px){.card .nm{display:none!important}.card svg{width:60%!important;margin-top:4px!important}}
 /* Handy */
 @media(max-width:700px){
  .wrap{padding:0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left))}
@@ -118,17 +132,19 @@ pre{overflow-x:auto;background:var(--panel);padding:12px;border-radius:8px;font-
  .top{flex-wrap:nowrap;align-items:center}
  .top h1{font-size:24px}
  .seat{font-size:13px;padding:3px 10px;white-space:nowrap}
- .hand{grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin:12px 0 8px}
- .card{border-radius:6px;padding:2px;aspect-ratio:5/7.4;box-shadow:0 2px 0 rgba(0,0,0,.25),0 3px 8px rgba(0,0,0,.25)}
- .card .r{top:2px;left:4px;font-size:15px}
- .card .r2,.card .nm{display:none}
- .card svg{width:78%;margin-top:10px}
- .bids{gap:8px;margin-top:6px}
- .bids .grp{width:100%}
- .bids .bb{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
- .bid{padding:6px 4px;font-size:14px;border-radius:8px}
- .acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:12px}
- .btn{padding:6px 6px;font-size:14px}
+ .hand{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 12px}
+ .card{border-radius:8px;padding:4px;aspect-ratio:5/6.6;box-shadow:0 2px 0 rgba(0,0,0,.25),0 4px 10px rgba(0,0,0,.25)}
+ .card .r{top:4px;left:6px;font-size:22px}
+ .card .r2{bottom:4px;right:6px;font-size:22px}
+ .card .nm{font-size:11px;margin-top:2px}
+ .card svg{width:52%;margin-top:6px}
+ .bids{gap:5px 8px;margin-top:4px}
+ .bids .gl{font-size:12px}
+ .bids .bb{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+ .bids .bid{min-height:36px;padding:2px 2px;font-size:13px;border-radius:7px}
+ .bids .bid.weiter{min-height:56px;font-size:22px}
+ .acts{display:flex;gap:6px;margin-top:12px}
+ .acts .btn{flex:1 1 0;padding:4px 4px;font-size:13px;min-height:38px}
  .prog{margin-top:10px}.ptxt{font-size:13px}
  main{padding:18px 0 90px}
  .verdict{font-size:26px}
@@ -148,7 +164,7 @@ pre{overflow-x:auto;background:var(--panel);padding:12px;border-radius:8px;font-
   <div class="bids" id="bids"></div>
   <div class="acts">
    <button class="btn" id="newHand">Neue Hand</button>
-   <button class="btn ghost" id="enterHand">Hand selbst eingeben</button>
+   <button class="btn ghost" id="enterHand">Hand eingeben</button>
    <button class="btn ghost" id="justShow">Nur auswerten</button>
   </div>
   <div class="prog" id="prog"><i id="progBar"></i></div>
@@ -658,9 +674,12 @@ function renderBids(){
   const groups=[...new Set(list.map(a=>a.group))];
   const btn=a=>`<button class="bid${st.choice===a.id?' sel':''}" data-id="${a.id}" ${(!a.ok||st.revealed)?'disabled':''} title="${a.why||''}">${a.label}</button>`;
   const toutOpen=toutShown||list.some(a=>a.tout&&a.id===st.choice);
-  $('bids').innerHTML=groups.map(g=>g==='Tout'
+  const GL={'Sauspiel auf die':'Sauspiel','Farbsolo':'Solo','Wenz & Geier':'Wenz/Geier'};
+  const w=list.find(a=>a.type==='weiter');
+  $('bids').innerHTML=groups.filter(g=>g!=='Kein Spiel').map(g=>g==='Tout'
     ?`<details class="grp tout"${toutOpen?' open':''}><summary class="gl">Tout ansagen (alle Stiche, doppelt)</summary><div class="bb">${list.filter(a=>a.group===g).map(btn).join('')}</div></details>`
-    :`<div class="grp"><span class="gl">${g}</span><div class="bb">${list.filter(a=>a.group===g).map(btn).join('')}</div></div>`).join('');
+    :`<div class="grp"><span class="gl">${GL[g]||g}</span><div class="bb">${list.filter(a=>a.group===g).map(btn).join('')}</div></div>`).join('')
+    +(w?`<div class="wrow">${btn(w).replace('class="bid','class="bid weiter')}</div>`:'');
   const td=$('bids').querySelector('.tout');if(td)td.addEventListener('toggle',()=>{toutShown=td.open;});
   if(st.revealed&&results)markBest();
 }
