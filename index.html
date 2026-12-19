@@ -203,7 +203,7 @@ pre{overflow-x:auto;background:var(--panel);padding:12px;border-radius:8px;font-
   <summary>Wie rechnet das Tool?</summary>
   <div class="expl">
    <p>Für jede mögliche Ansage verteilt das Tool die 24 Karten, die du nicht hast, viele Male zufällig an die drei Mitspieler. Jede Verteilung wird mit jeder Ansage komplett ausgespielt, immer mit denselben Verteilungen, damit der Vergleich fair ist. Alle vier Plätze, auch deiner, spielen mit dem gewählten Bot. Die Bots sehen nur ihre eigenen Karten und das, was schon gespielt wurde.</p>
-   <p>Aus den Ergebnissen entstehen Gewinnquote, Schneider- und Schwarz-Quote und der Erwartungswert in Cent nach deinen Tarifen, inklusive Laufende. Bei „Weiter“ prüfen die Bots mit einfachen Faustregeln, ob einer von ihnen spielt (Solo vor Wenz/Geier vor Sauspiel). Dann wird dieses Spiel mit dir als Gegner oder gerufenem Partner ausgespielt. Sagen alle weiter, wird geramscht. Sagst du ein Sauspiel an, kann ein Bot mit Solo, Wenz oder Geier überbieten; dann zählt dessen Spiel.</p>
+   <p>Aus den Ergebnissen entstehen Gewinnquote, Schneider- und Schwarz-Quote und der Erwartungswert in Cent nach deinen Tarifen, inklusive Laufende. Die Reizreihenfolge zählt: Wer vor dir sitzt, hat schon weiter gesagt (das Tool zieht nur Verteilungen, die dazu passen). Auf Platz 4 heißt „Weiter“ deshalb immer Ramsch. Bei „Weiter“ prüfen die Bots nach dir mit einfachen Faustregeln, ob einer von ihnen spielt (Solo vor Wenz/Geier vor Sauspiel). Dann wird dieses Spiel mit dir als Gegner oder gerufenem Partner ausgespielt. Sagen alle weiter, wird geramscht. Sagst du ein Sauspiel an, kann ein Bot nach dir mit Solo, Wenz oder Geier überbieten; dann zählt dessen Spiel.</p>
    <p>Damit es schneller geht, werden Ansagen, die nach mindestens 200 Verteilungen klar hinter der besten liegen, nicht weitergerechnet (Mittelwert plus dreifacher Fehler liegt unter Mittelwert minus dreifacher Fehler der besten). Sie sind als „früh aussortiert“ markiert. Bleibt nur eine Ansage übrig, ist die Rechnung fertig.</p>
    <p>Die Werte sind Schätzungen: Die Zahl hinter ± ist der statistische Fehler, und ein Regel-Bot spielt schwächer als ein guter Mensch. Grenzfälle sind deshalb als „gleichauf“ markiert.</p>
    <p class="note">Regeln: langes Blatt (32 Karten, 8 pro Spieler), 4 Spieler. Der Spieler braucht 61 Augen, für Schneider 91; die Gegner sind mit 30 Augen schneiderfrei. Sauspiel nur auf eine Sau, die du nicht hast, wenn du in der Farbe eine Karte hast. Die Rufsau muss zugegeben werden, wenn die Farbe gespielt wird, und darf vorher nicht geschmiert werden. Davonlaufen ist mit 4 Karten der Ruffarbe erlaubt.</p>
@@ -515,9 +515,15 @@ function mcRankAnsagen(req){
     step(k){
       for(let i=0;i<k&&done<req.n&&!finished;i++,done++){
         if(race&&done>=rMin&&done%rEvery===0){prune();if(finished)break;}
-        shuffle(rest,r);
-        const hands=[[],[],[],[]];let p=0;
-        for(let s=0;s<4;s++){if(s===req.seat)hands[s]=req.hand.slice();else{hands[s]=rest.slice(p,p+8);p+=8;}}
+        // Reizreihenfolge: Wer vor dir sitzt, hat schon weiter gesagt. Nur Verteilungen, in denen das zu den Karten passt.
+        let hands;
+        for(let tries=0;tries<60;tries++){
+          shuffle(rest,r);
+          hands=[[],[],[],[]];let p=0;
+          for(let s=0;s<4;s++){if(s===req.seat)hands[s]=req.hand.slice();else{hands[s]=rest.slice(p,p+8);p+=8;}}
+          let ok=true;for(let s=0;s<req.seat;s++)if(botBid(hands[s],req.opts)){ok=false;break;}
+          if(ok)break;
+        }
         const cache={};let over;
         for(const x of games){
           if(!x.on)continue;
@@ -567,15 +573,14 @@ function payoff(g,hands,st,seat,req){ // Auszahlung für einen Platz; mit req.so
 }
 function overbid(hands,req,bot){
   let bb=null,bs=-1;
-  for(let s=0;s<4;s++){if(s===req.seat)continue;const b=botBid(hands[s],req.opts);if(b&&b.prio>=2&&(!bb||b.prio>bb.prio)){bb=b;bs=s;}}
+  for(let s=req.seat+1;s<4;s++){const b=botBid(hands[s],req.opts);if(b&&b.prio>=2&&(!bb||b.prio>bb.prio)){bb=b;bs=s;}}
   if(!bb)return null;
   const g=makeGame(bb.type,bb.suit,bs),st=playGame(g,hands,bot);
   return {net:payoff(g,hands,st,req.seat,req)};
 }
 function playWeiter(hands,req,bot){ // du sagst weiter: spielt ein Bot? Sonst Ramsch (oder zusammenwerfen)
   let bb=null,bs=-1;
-  for(let s=0;s<4;s++){
-    if(s===req.seat)continue;
+  for(let s=req.seat+1;s<4;s++){ // nur wer nach dir dran ist, darf noch spielen
     const b=botBid(hands[s],req.opts);
     if(b&&(!bb||b.prio>bb.prio)){bb=b;bs=s;}
   }

@@ -1,5 +1,5 @@
 /* Service Worker: macht den Schafkopf-Ansagetrainer offline nutzbar. Bei jeder neuen Version VERSION erhöhen. */
-const VERSION='sk-trainer-202612191618';
+const VERSION='sk-trainer-202612192043';
 const FILES=['./','index.html','sk_wasm.js','sk_wasm_bg.wasm','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(VERSION).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==VERSION).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
