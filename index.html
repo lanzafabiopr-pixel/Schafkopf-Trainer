@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schafkopf-Ansagetrainer</title>
+<meta name="claude:search" content="Ein Lerntool für Schafkopf mit kurzem Blatt: Man bekommt eine zufällige Hand mit 8 Karten, wählt eine Ansage wie Sauspiel, Farbsolo, Wenz oder Geier und sieht danach, welche Ansage laut Monte-Carlo-Simulation den höchsten Erwartungswert hat. Karten liegen auf grünem Filz, darunter Balken mit Erwartungswert und Gewinnquote je Ansage samt Erklärung. Ähnlich einem Bridge- oder Skat-Reizbewertungs-Trainer.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#174a33">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Schafkopf">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--felt:#174a33;--felt2:#0f3524;--feltInk:#f3efe2;
+--bg:light-dark(#f7f1e3,#121614);--panel:light-dark(#efe6d2,#1b211e);--ink:light-dark(#1d1a14,#e9ece8);--mute:light-dark(#655d4e,#9aa69f);
+--line:light-dark(#e0d5bd,#2c3530);--blue:light-dark(#1d5fa8,#6aa8ee);--red:light-dark(#c62828,#ff6b62);--pos:light-dark(#1f7a3d,#5fd08a);--gold:#f2b632}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+button,input,select{font:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+/* felt table */
+.table{background:radial-gradient(ellipse at 50% 30%,var(--felt),var(--felt2));color:var(--feltInk);padding:22px 0 26px}
+.top{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:baseline;justify-content:space-between}
+.top h1{font-size:clamp(32px,5vw,48px)}
+.seat{font-weight:600;background:rgba(255,255,255,.12);border-radius:99px;padding:4px 14px;font-size:15px}
+.hand{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px;margin:22px 0 20px;max-width:860px}
+@media(max-width:640px){.hand{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.card{position:relative;aspect-ratio:5/8;background:#fbf8ef;border-radius:10px;box-shadow:0 4px 0 rgba(0,0,0,.25),0 8px 18px rgba(0,0,0,.25);color:#222;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px;border:2px solid transparent;transition:transform .15s}
+.card .r{position:absolute;top:5px;left:8px;font:700 clamp(17px,2.6vw,24px)/1 "Barlow Condensed",sans-serif}
+.card .r2{position:absolute;bottom:5px;right:8px;font:700 clamp(17px,2.6vw,24px)/1 "Barlow Condensed",sans-serif;transform:rotate(180deg)}
+.card svg{width:58%;height:auto}
+.card .nm{font-size:12px;color:#555;margin-top:4px;text-align:center;line-height:1.1}
+.card.tr{border-color:var(--gold)}
+.card.hi{background:#fff3c4}
+.bids{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:8px}
+.bids .grp{display:flex;flex-direction:column;gap:6px}
+.bids .bb{display:flex;flex-wrap:wrap;gap:8px}
+.bids .gl{font-size:13px;opacity:.85}
+.bids details.tout{width:100%;border:0;padding:0}
+.bids details.tout summary::before{content:"▸";margin-right:6px}.bids details.tout[open] summary::before{content:"▾"}
+.bids details.tout summary{cursor:pointer;min-height:36px;display:flex;align-items:center;font:inherit;font-size:14px}
+.mbar{display:none}
+.bid{min-height:44px;padding:8px 14px;border-radius:10px;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:var(--feltInk);cursor:pointer;font-weight:600}
+.bid:hover:not(:disabled){background:rgba(255,255,255,.2)}
+.bid:disabled{opacity:.35;cursor:not-allowed}
+.bid.sel{background:var(--gold);color:#1c1a10;border-color:var(--gold)}
+.bid.best{outline:3px solid #8ff0b0;outline-offset:2px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.btn{min-height:44px;padding:8px 18px;border-radius:10px;border:0;background:#fbf8ef;color:#173a28;font-weight:700;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--feltInk);border:2px solid rgba(255,255,255,.4)}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.prog{height:8px;border-radius:99px;background:rgba(255,255,255,.15);overflow:hidden;margin-top:16px;max-width:860px}
+.prog i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+.ptxt{font-size:14px;opacity:.9;margin-top:6px;max-width:860px}
+.pinfo{display:flex;align-items:center;gap:10px;min-height:32px;margin-top:6px;font-size:14px;opacity:.9}
+.ibtn{background:none;border:0;color:var(--feltInk);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer;min-height:36px;padding:0}
+/* results */
+main{padding:28px 0 40px}
+.verdict{font-size:clamp(28px,4vw,40px);margin-bottom:6px}
+.verdict.ok{color:var(--pos)}.verdict.no{color:var(--red)}
+.sub{color:var(--mute);margin:0 0 18px}
+.rows{display:grid;gap:4px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 110px 70px 86px;gap:10px;align-items:center;padding:10px 12px;border-radius:8px;max-width:860px}
+.row .v{font-weight:700;font-size:17px}.row .v.p{color:var(--pos)}.row .v.m{color:var(--red)}
+.row.b{--fill:light-dark(rgba(31,122,61,.24),rgba(95,208,138,.22))}.row.b.neg{--fill:light-dark(rgba(198,40,40,.2),rgba(255,107,98,.2))}
+.row.h{font-size:13px;color:var(--mute);padding-block:0}
+.row.b{background:var(--panel)}
+.row.me{box-shadow:inset 0 0 0 2px var(--gold)}
+.row .lb{font-weight:600}
+.osk{font-size:11px;font-weight:700;background:var(--blue);color:#fff;border-radius:4px;padding:1px 5px;vertical-align:middle}
+.row .n{text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:640px){.row{grid-template-columns:minmax(0,1fr) 84px 54px;}.row .c5{display:none}}
+.cols{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;margin-top:28px}
+@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+.expl p{margin:0 0 12px;max-width:70ch}
+.expl .rule{background:var(--panel);border-left:4px solid var(--blue);padding:10px 14px;border-radius:6px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stat{background:var(--panel);border-radius:10px;padding:12px}
+.stat b{display:block;font:700 34px/1 "Barlow Condensed",sans-serif}
+.stat span{font-size:13px;color:var(--mute)}
+details{border-top:1px solid var(--line);padding:14px 0}
+summary{cursor:pointer;font:700 22px/1.2 "Barlow Condensed",sans-serif;min-height:44px;display:flex;align-items:center}
+.set{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px 18px;margin-top:12px}
+.set label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+.set label.ck{flex-direction:row;align-items:center;gap:10px;color:var(--ink);font-size:16px;min-height:44px}
+.set input[type=number],.set select{font-size:16px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+.set input[type=checkbox]{width:22px;height:22px}
+.note{font-size:14px;color:var(--mute)}
+.hidden{display:none!important}
+/* picker */
+.pick{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:14px;z-index:5}
+.pick>div{background:var(--bg);color:var(--ink);border-radius:14px;padding:18px;max-width:760px;width:100%;max-height:92vh;overflow:auto}
+.pgrid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin:12px 0}
+.pgrid .card{cursor:pointer;box-shadow:0 2px 4px rgba(0,0,0,.25)}
+.pgrid .card.on{border-color:var(--blue);background:#dbe9ff}
+.pgrid .card .nm{display:none}
+.pick .btn{background:var(--blue);color:#fff}
+.pick .btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+code{overflow-wrap:anywhere}
+pre{overflow-x:auto;background:var(--panel);padding:12px;border-radius:8px;font-size:13px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* Handy */
+@media(max-width:700px){
+ .wrap{padding:0 12px}
+ .table{padding:12px 0 16px}
+ .top{flex-wrap:nowrap;align-items:center}
+ .top h1{font-size:24px}
+ .seat{font-size:13px;padding:3px 10px;white-space:nowrap}
+ .hand{grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin:12px 0 8px}
+ .card{border-radius:6px;padding:2px;aspect-ratio:5/7.4;box-shadow:0 2px 0 rgba(0,0,0,.25),0 3px 8px rgba(0,0,0,.25)}
+ .card .r{top:2px;left:4px;font-size:15px}
+ .card .r2,.card .nm{display:none}
+ .card svg{width:78%;margin-top:10px}
+ .bids{gap:8px;margin-top:6px}
+ .bids .grp{width:100%}
+ .bids .bb{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+ .bid{padding:6px 4px;font-size:14px;border-radius:8px}
+ .acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:12px}
+ .btn{padding:6px 6px;font-size:14px}
+ .prog{margin-top:10px}.ptxt{font-size:13px}
+ main{padding:18px 0 90px}
+ .verdict{font-size:26px}
+ .row{padding:8px;gap:8px;grid-template-columns:minmax(0,1fr) 84px 52px}
+ .stats b{font-size:26px}
+ .pgrid{grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}
+ body.rev .mbar{display:block;position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--felt2);box-shadow:0 -4px 14px rgba(0,0,0,.25);z-index:4}
+ .mbar .btn{width:100%;min-height:48px;font-size:16px}
+}
+</style>
+</head>
+<body>
+<section class="table">
+ <div class="wrap">
+  <div class="top"><h1>Schafkopf-Ansagetrainer</h1><span class="seat" id="seat">–</span></div>
+  <div class="hand" id="hand"></div>
+  <div class="bids" id="bids"></div>
+  <div class="acts">
+   <button class="btn" id="newHand">Neue Hand</button>
+   <button class="btn ghost" id="enterHand">Hand selbst eingeben</button>
+   <button class="btn ghost" id="justShow">Nur auswerten</button>
+  </div>
+  <div class="prog" id="prog"><i id="progBar"></i></div>
+  <div class="pinfo"><span id="progShort">Rechnet…</span><button class="ibtn hidden" id="infoBtn" aria-expanded="false" aria-controls="progTxt">ⓘ Info zur Rechnung</button></div>
+  <div class="ptxt hidden" id="progTxt">Simulation läuft…</div>
+ </div>
+</section>
+
+<main class="wrap">
+ <section id="result" class="hidden">
+  <h2 class="verdict" id="verdict"></h2>
+  <p class="sub" id="verdictSub"></p>
+  <div class="rows" id="rows"></div>
+  <div class="cols">
+   <div class="expl" id="expl"></div>
+   <div>
+    <h3 style="font-size:24px;margin-bottom:10px">Deine Bilanz</h3>
+    <div class="stats" id="stats"></div>
+    <p class="note" style="margin-top:10px">Treffer zählt, wenn deine Ansage die beste ist oder statistisch gleichauf liegt. <button class="btn ghost" id="resetStats" style="color:var(--ink);border-color:var(--line);min-height:36px;padding:4px 10px">Bilanz zurücksetzen</button></p>
+   </div>
+  </div>
+ </section>
+ <section id="waitHint"><p class="sub">Wähle oben eine Ansage. Danach siehst du, welche Ansage bei vielen zufällig verteilten Gegnerkarten im Schnitt am meisten bringt.</p></section>
+
+ <details id="settings">
+  <summary>Einstellungen</summary>
+  <div class="set">
+   <label class="ck"><input type="checkbox" id="optWenz"> Wenz erlaubt</label>
+   <label class="ck"><input type="checkbox" id="optGeier"> Geier erlaubt</label>
+   <label class="ck"><input type="checkbox" id="optTout"> Tout erlaubt</label>
+   <label>Geklopft (jedes Klopfen verdoppelt)<select id="optKlopf"><option value="0">Nicht geklopft</option><option value="1">1× (×2)</option><option value="2">2× (×4)</option><option value="3">3× (×8)</option></select></label>
+   <label class="ck"><input type="checkbox" id="optRamsch"> Ramsch, wenn alle weiter sagen</label>
+   <label>Sauspiel (ct)<input type="number" id="tSau" min="0" step="5"></label>
+   <label>Solo (ct)<input type="number" id="tSolo" min="0" step="5"></label>
+   <label>Wenz (ct)<input type="number" id="tWenz" min="0" step="5"></label>
+   <label>Geier (ct)<input type="number" id="tGeier" min="0" step="5"></label>
+   <label>Ramsch (ct an jeden)<input type="number" id="tRamsch" min="0" step="5"></label>
+   <label>Schneider (ct)<input type="number" id="tSchneider" min="0" step="5"></label>
+   <label>Schwarz (ct, statt Schneider)<input type="number" id="tSchwarz" min="0" step="5"></label>
+   <label>Laufender (ct je Stück)<input type="number" id="tLauf" min="0" step="5"></label>
+   <label>Laufende zählen ab (Sauspiel/Solo)<input type="number" id="laufMin" min="1" max="14"></label>
+   <label>Laufende zählen ab (Wenz/Geier)<input type="number" id="laufMinWG" min="1" max="4"></label>
+   <label>Simulationen je Ansage<select id="nSim"><option value="500">500 (schnell)</option><option value="1500">1500</option><option value="4000">4000 (genau)</option></select></label>
+   <label>Deine Position<select id="pos"><option value="r">Zufällig</option><option value="0">Platz 1 (Vorhand, spielt aus)</option><option value="1">Platz 2</option><option value="2">Platz 3</option><option value="3">Platz 4 (Geber)</option></select></label>
+   <label>Bot für das Ausspielen<select id="bot"></select></label>
+   <label>Rechenart<select id="engineSel"><option value="stark">Stark: Regel-Bot + openschafkopf</option><option value="schnell">Schnell: nur Regel-Bot</option></select></label>
+  </div>
+  <p class="note">Tarife gelten pro Gegner. Bei der starken Rechenart rechnet openschafkopf Laufende mit dem Schneider-Tarif und Wenz/Geier mit dem Solo-Tarif ab. Beim Sauspiel zahlt jeder Gegner an jeden Spieler, beim Solo, Wenz und Geier zahlen alle drei an dich. Tout verdoppelt den Spielwert (ohne Schneider/Schwarz) und ist nur gewonnen, wenn du alle Stiche machst. Im Ramsch zahlt, wer die meisten Augen hat, jedem anderen den Ramsch-Tarif, doppelt bei einer Jungfrau; ein Durchmarsch gewinnt. Jedes Klopfen nach den ersten 4 Karten verdoppelt alle Werte gleichmäßig (2× geklopft = ×4). Es ändert also, wie viel auf dem Spiel steht, aber nicht, welche Ansage die beste ist.</p>
+ </details>
+
+ <details>
+  <summary>Wie rechnet das Tool?</summary>
+  <div class="expl">
+   <p>Für jede mögliche Ansage verteilt das Tool die 24 Karten, die du nicht hast, viele Male zufällig an die drei Mitspieler. Jede Verteilung wird mit jeder Ansage komplett ausgespielt, immer mit denselben Verteilungen, damit der Vergleich fair ist. Alle vier Plätze, auch deiner, spielen mit dem gewählten Bot. Die Bots sehen nur ihre eigenen Karten und das, was schon gespielt wurde.</p>
+   <p>Aus den Ergebnissen entstehen Gewinnquote, Schneider- und Schwarz-Quote und der Erwartungswert in Cent nach deinen Tarifen, inklusive Laufende. Bei „Weiter“ prüfen die Bots mit einfachen Faustregeln, ob einer von ihnen spielt (Solo vor Wenz/Geier vor Sauspiel). Dann wird dieses Spiel mit dir als Gegner oder gerufenem Partner ausgespielt. Sagen alle weiter, wird geramscht. Sagst du ein Sauspiel an, kann ein Bot mit Solo, Wenz oder Geier überbieten; dann zählt dessen Spiel.</p>
+   <p>Damit es schneller geht, werden Ansagen, die nach mindestens 200 Verteilungen klar hinter der besten liegen, nicht weitergerechnet (Mittelwert plus dreifacher Fehler liegt unter Mittelwert minus dreifacher Fehler der besten). Sie sind als „früh aussortiert“ markiert. Bleibt nur eine Ansage übrig, ist die Rechnung fertig.</p>
+   <p>Die Werte sind Schätzungen: Die Zahl hinter ± ist der statistische Fehler, und ein Regel-Bot spielt schwächer als ein guter Mensch. Grenzfälle sind deshalb als „gleichauf“ markiert.</p>
+   <p class="note">Regeln: langes Blatt (32 Karten, 8 pro Spieler), 4 Spieler. Der Spieler braucht 61 Augen, für Schneider 91; die Gegner sind mit 30 Augen schneiderfrei. Sauspiel nur auf eine Sau, die du nicht hast, wenn du in der Farbe eine Karte hast. Die Rufsau muss zugegeben werden, wenn die Farbe gespielt wird, und darf vorher nicht geschmiert werden. Davonlaufen ist mit 4 Karten der Ruffarbe erlaubt.</p>
+   <p><b>Stark mit openschafkopf:</b> Zuerst schätzt der Regel-Bot alle Ansagen schnell. Dann rechnet die Engine openschafkopf (Open Source, MIT-Lizenz, github.com/phimuemue/openschafkopf, als WebAssembly im Browser) die 4 besten Ansagen und Weiter nach: Der Regel-Bot spielt die ersten 4 Stiche, danach spielt openschafkopf mit vollständiger Suche fehlerfrei zu Ende und rechnet ab. Ganz von Anfang an fehlerfrei zu suchen, dauert pro Spiel Minuten und ist im Browser nicht machbar.</p>
+   <p class="note">Für Entwickler: Analyse und Bots sind über <code>SK.engines</code> (rankAnsagen) und <code>SK.bots</code> (bestCard) austauschbar, sodass später eine stärkere Engine, etwa openschafkopf als WASM, eingesteckt werden kann.</p>
+  </div>
+ </details>
+</main>
+
+<div class="mbar"><button class="btn" id="newHand2">Neue Hand</button></div>
+<div class="pick hidden" id="picker"><div>
+ <h2 style="font-size:28px">Hand eingeben</h2>
+ <p class="note" id="pickInfo">Tippe 8 Karten an.</p>
+ <div class="pgrid" id="pgrid"></div>
+ <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="pickOk">Übernehmen</button><button class="btn ghost" id="pickCancel">Abbrechen</button></div>
+</div></div>
+
+<!-- ======================= ENGINE (läuft im Browser und im Web Worker) ======================= -->
+<script id="engine">
+var SK = (function(){
+"use strict";
+/* Karten: Zahl 0..31. Farbe = c>>3 (0 Eichel, 1 Gras, 2 Herz, 3 Schellen), Rang = c&7 (0=7,1=8,2=9,3=U,4=O,5=K,6=10,7=A) */
+const SUITS=['Eichel','Gras','Herz','Schellen'];
+const RANKS=['7','8','9','U','O','K','10','A'];
+const RNAME=['Sieben','Acht','Neun','Unter','Ober','König','Zehn','Sau'];
+const PTS=[0,0,0,2,3,4,10,11];
+const R7=0,R8=1,R9=2,RU=3,RO=4,RK=5,R10=6,RA=7;
+const suitOf=c=>c>>3, rankOf=c=>c&7, pts=c=>PTS[c&7], card=(s,r)=>s*8+r;
+const cardName=c=>SUITS[suitOf(c)]+'-'+RNAME[rankOf(c)];
+
+/* Spiel: type 'sau' (suit = Ruffarbe), 'solo' (suit = Trumpffarbe), 'wenz', 'geier' */
+function makeGame(type,suit,declarer){
+  const trumps=[];
+  if(type==='sau'||type==='solo'||type==='hochzeit'||type==='ramsch'){
+    for(let s=0;s<4;s++)trumps.push(card(s,RO));
+    for(let s=0;s<4;s++)trumps.push(card(s,RU));
+    const ts=type==='solo'?suit:2;
+    for(const r of [RA,R10,RK,R9,R8,R7])trumps.push(card(ts,r));
+  }else if(type==='wenz'){for(let s=0;s<4;s++)trumps.push(card(s,RU));}
+  else if(type==='geier'){for(let s=0;s<4;s++)trumps.push(card(s,RO));}
+  const isT=new Array(32).fill(false),str=new Array(32).fill(0),eff=new Array(32),tIdx=new Array(32).fill(-1);
+  trumps.forEach((c,i)=>{isT[c]=true;str[c]=100-i;tIdx[c]=i;});
+  const order=[RA,R10,RK,RO,RU,R9,R8,R7];
+  for(let c=0;c<32;c++){if(!isT[c])str[c]=20-order.indexOf(rankOf(c));eff[c]=isT[c]?4:suitOf(c);}
+  return {type,suit,declarer,trumps,isT,str,eff,tIdx,called:type==='sau'?card(suit,RA):-1};
+}
+
+function beats(g,c,b,le){ // schlägt Karte c die bisher stechende Karte b (Ausspielfarbe le)?
+  if(g.isT[c])return !g.isT[b]||g.str[c]>g.str[b];
+  return !g.isT[b]&&g.eff[c]===le&&g.str[c]>g.str[b];
+}
+function trickBest(g,trick){
+  let best=trick[0];const le=g.eff[best.card];
+  for(let i=1;i<trick.length;i++)if(beats(g,trick[i].card,best.card,le))best=trick[i];
+  return best;
+}
+function trickPts(trick){let p=0;for(const t of trick)p+=pts(t.card);return p;}
+
+function legal(g,st,seat){
+  const hand=st.hands[seat],trick=st.trick,sau=g.type==='sau',hasAce=sau&&hand.indexOf(g.called)>=0;
+  if(!trick.length){
+    if(hasAce&&!st.searched){
+      const cs=hand.filter(c=>!g.isT[c]&&suitOf(c)===g.suit);
+      if(cs.length<4)return hand.filter(c=>c===g.called||g.isT[c]||suitOf(c)!==g.suit);
+    }
+    return hand.slice();
+  }
+  const le=g.eff[trick[0].card];
+  const f=hand.filter(c=>g.eff[c]===le);
+  if(f.length){
+    if(hasAce&&le===g.suit)return [g.called];
+    return f;
+  }
+  if(hasAce&&!st.searched&&hand.length>1)return hand.filter(c=>c!==g.called);
+  return hand.slice();
+}
+
+/* Wer weiß, wer zu wem gehört? 1 = Partner, -1 = Gegner, 0 = unbekannt (aus Sicht von me) */
+function rel(g,st,me,o){
+  if(me===o)return 1;
+  if(g.type==='ramsch')return -1;
+  const D=g.declarer;
+  if(g.type==='hochzeit'){const a=(me===D||me===g.partner),b=(o===D||o===g.partner);return a===b?1:-1;}
+  if(g.type!=='sau')return (me===D||o===D)?-1:1;
+  const P=st.partner,a=(me===D||me===P),b=(o===D||o===P);
+  if(st.revealed||me===P)return a===b?1:-1;
+  if(me===D)return 0;
+  return o===D?-1:0;
+}
+
+function makeView(g,st,seat,L){
+  const hand=st.hands[seat],known=new Uint8Array(32);
+  for(const c of st.played)known[c]=1;for(const c of hand)known[c]=1;
+  const unseen=[];for(let c=0;c<32;c++)if(!known[c])unseen.push(c);
+  return {seat,hand,legal:L,game:g,trick:st.trick,played:st.played,tricks:st.tricks,searched:st.searched,
+    voids:st.voids,unseen,rel:o=>rel(g,st,seat,o)};
+}
+
+function playGame(g,hands,bot){
+  const st={hands:hands.map(h=>h.slice()),trick:[],tricks:[],played:[],searched:false,revealed:false,
+    partner:-1,pts:[0,0,0,0],won:[0,0,0,0],voids:[0,1,2,3].map(()=>[false,false,false,false,false])};
+  if(g.type==='sau')for(let s=0;s<4;s++)if(hands[s].indexOf(g.called)>=0)st.partner=s;
+  if(g.type==='hochzeit')st.partner=g.partner;
+  let leader=0;
+  for(let t=0;t<8;t++){
+    st.trick=[];let s=leader,le=-1;
+    for(let i=0;i<4;i++){
+      const L=legal(g,st,s);
+      let c=L.length===1?L[0]:bot.bestCard(makeView(g,st,s,L));
+      if(L.indexOf(c)<0)c=L[0];
+      const h=st.hands[s];h.splice(h.indexOf(c),1);
+      if(i===0){le=g.eff[c];if(g.type==='sau'&&le===g.suit)st.searched=true;}
+      else if(g.eff[c]!==le)st.voids[s][le]=true;
+      if(c===g.called)st.revealed=true;
+      st.trick.push({seat:s,card:c});st.played.push(c);
+      s=(s+1)%4;
+    }
+    const w=trickBest(g,st.trick).seat;
+    st.pts[w]+=trickPts(st.trick);st.won[w]++;st.tricks.push(st.trick);leader=w;
+  }
+  return st;
+}
+
+function scoreGame(g,hands,st,o){
+  const D=g.declarer,P=st.partner,team=s=>s===D||s===P;
+  let dp=0,dt=0;for(let s=0;s<4;s++)if(team(s)){dp+=st.pts[s];dt+=st.won[s];}
+  const win=g.tout?dt===8:dp>=61;
+  const loserPts=dp>=61?120-dp:dp, loserTricks=dp>=61?8-dt:dt;
+  const schneider=!g.tout&&(dp>=61?loserPts<30:loserPts<=30), schwarz=!g.tout&&loserTricks===0;
+  const owner=new Array(32);hands.forEach((h,s)=>h.forEach(c=>owner[c]=s));
+  const side=c=>team(owner[c]);
+  let k=0;const s0=side(g.trumps[0]);while(k<g.trumps.length&&side(g.trumps[k])===s0)k++;
+  const wg=g.type==='wenz'||g.type==='geier';
+  const base=g.type==='sau'?o.tSau:g.type==='hochzeit'?o.tHochzeit:g.type==='solo'?o.tSolo:g.type==='wenz'?o.tWenz:o.tGeier;
+  const lauf=k>=(wg?o.laufMinWG:o.laufMin)?k:0;
+  let v=base+(schwarz?o.tSchwarz:schneider?o.tSchneider:0)+lauf*o.tLauf;
+  if(g.tout)v*=2;
+  const net=(win?1:-1)*v*(isSoloType(g.type)?3:1);
+  return {win,schneider,schwarz,dp,dt,lauf,v,net};
+}
+const isSoloType=t=>t==='solo'||t==='wenz'||t==='geier';
+function netFor(g,st,sc,seat){ // Gewinn in ct für einen beliebigen Platz
+  const team=seat===g.declarer||seat===st.partner,sg=sc.win?1:-1;
+  if(team)return isSoloType(g.type)?3*sg*sc.v:sg*sc.v;
+  return -sg*sc.v;
+}
+function scoreRamsch(st,o){ // Ramsch: wer die meisten Augen hat, zahlt jedem; jede Jungfrau verdoppelt; Durchmarsch (alle Stiche) gewinnt
+  const net=[0,0,0,0],dm=st.won.indexOf(8);
+  if(dm>=0){for(let s=0;s<4;s++)if(s!==dm){net[s]-=o.tRamsch;net[dm]+=o.tRamsch;}return net;}
+  const mx=Math.max(...st.pts),v=o.tRamsch*2**st.won.filter(w=>w===0).length;
+  for(let L=0;L<4;L++)if(st.pts[L]===mx)for(let s=0;s<4;s++)if(s!==L){net[s]+=v;net[L]-=v;}
+  return net;
+}
+
+/* ---------- Regel-Bot v1 ---------- */
+function isTopTrump(v,c){const g=v.game;for(const u of v.unseen)if(g.isT[u]&&g.str[u]>g.str[c])return false;return true;}
+function threatened(v,c,le,rest){
+  const g=v.game,opp=rest.filter(s=>v.rel(s)!==1);if(!opp.length)return false;
+  let leftLe=0;for(const u of v.unseen)if(g.eff[u]===le)leftLe++;
+  for(const u of v.unseen){
+    if(!beats(g,u,c,le))continue;
+    if(g.eff[u]===le){if(opp.some(s=>!v.voids[s][le]))return true;continue;}
+    if(opp.some(s=>v.voids[s][le]&&!v.voids[s][4]))return true;
+    if(leftLe<opp.length)return true;
+  }
+  return false;
+}
+function keepCost(g,c,hand){ // wie teuer ist es, diese Karte wegzugeben?
+  let k=pts(c)*3;
+  if(g.isT[c])k+=20+(g.trumps.length-g.tIdx[c])*3;
+  else{ if(rankOf(c)===RA)k+=15; k+=hand.filter(x=>!g.isT[x]&&suitOf(x)===suitOf(c)).length; }
+  return k;
+}
+function discard(v,L){const g=v.game;return L.slice().sort((a,b)=>keepCost(g,a,v.hand)-keepCost(g,b,v.hand)||g.str[a]-g.str[b])[0];}
+function schmier(v,L){
+  const g=v.game,sc=c=>pts(c)*2-(g.isT[c]?(g.trumps.length-g.tIdx[c])*2+4:0);
+  return L.slice().sort((a,b)=>sc(b)-sc(a))[0];
+}
+function cheapWin(g,ws){
+  if(g.isT[ws[0]])return ws.slice().sort((a,b)=>g.str[a]-g.str[b])[0];
+  return ws.slice().sort((a,b)=>pts(b)-pts(a)||g.str[a]-g.str[b])[0];
+}
+function follow(v){
+  const g=v.game,L=v.legal,t=v.trick,le=g.eff[t[0].card],w=trickBest(g,t),tp=trickPts(t);
+  const rest=[];for(let i=t.length+1;i<4;i++)rest.push((t[0].seat+i)%4);
+  if(v.rel(w.seat)===1){
+    if(!threatened(v,w.card,le,rest))return schmier(v,L);
+    return discard(v,L);
+  }
+  const win=L.filter(c=>beats(g,c,w.card,le));
+  if(win.length){
+    if(!rest.length)return cheapWin(g,win);
+    const safe=win.filter(c=>!threatened(v,c,le,rest));
+    if(safe.length)return cheapWin(g,safe);
+    if(tp>=10)return win.slice().sort((a,b)=>g.str[b]-g.str[a])[0];
+    if(rest.every(s=>v.rel(s)===1))return cheapWin(g,win);
+  }
+  return discard(v,L);
+}
+function lead(v){
+  const g=v.game,L=v.legal,D=g.declarer,me=v.seat;
+  const mine=me===D||v.rel(D)===1;
+  const T=L.filter(c=>g.isT[c]).sort((a,b)=>g.str[b]-g.str[a]);
+  const outT=v.unseen.filter(c=>g.isT[c]).length;
+  const nonT=L.filter(c=>!g.isT[c]);
+  const played=s=>v.played.filter(c=>!g.isT[c]&&suitOf(c)===s).length;
+  const aces=nonT.filter(c=>rankOf(c)===RA).sort((a,b)=>played(suitOf(a))-played(suitOf(b)));
+  const low=arr=>arr.slice().sort((a,b)=>keepCost(g,a,v.hand)-keepCost(g,b,v.hand))[0];
+  if(mine){
+    if(T.length&&outT>0){
+      if(isTopTrump(v,T[0]))return T[0];
+      if(T.length>=3)return T[T.length-1];
+    }
+    if(aces.length)return aces[0];
+    if(g.type==='sau'&&me===D&&!v.searched){const cs=nonT.filter(c=>suitOf(c)===g.suit);if(cs.length)return low(cs);}
+    if(T.length&&outT>0)return T[T.length-1];
+    return low(L);
+  }
+  if(g.type==='sau'&&!v.searched){const cs=nonT.filter(c=>suitOf(c)===g.suit);if(cs.length)return low(cs);}
+  const fresh=aces.filter(c=>played(suitOf(c))===0);if(fresh.length)return fresh[0];
+  const safe=nonT.filter(c=>!v.voids[D][suitOf(c)]);
+  if(safe.length)return low(safe);
+  if(nonT.length)return low(nonT);
+  return T[T.length-1];
+}
+function ramschCard(v){ // im Ramsch will jeder möglichst wenig Augen
+  const g=v.game,L=v.legal,t=v.trick;
+  if(!t.length)return L.slice().sort((a,b)=>g.str[a]-g.str[b]||pts(a)-pts(b))[0];
+  const le=g.eff[t[0].card],w=trickBest(g,t);
+  const under=L.filter(c=>!beats(g,c,w.card,le));
+  if(under.length)return under.sort((a,b)=>(g.str[b]+pts(b)*2)-(g.str[a]+pts(a)*2))[0];
+  if(t.length===3)return L.slice().sort((a,b)=>(g.str[b]-pts(b)*3)-(g.str[a]-pts(a)*3))[0];
+  return L.slice().sort((a,b)=>g.str[a]-g.str[b])[0];
+}
+const bots={
+  regel:{name:'Regel-Bot v1',bestCard(v){if(v.game.type==='ramsch')return ramschCard(v);return v.trick.length?follow(v):lead(v);}}
+};
+
+/* Gebot der Bots, wenn du weiter sagst (einfache Faustregeln) */
+const G_SAU=makeGame('sau',0,0),G_SOLO=[0,1,2,3].map(s=>makeGame('solo',s,0));
+function botBid(h,o){
+  let best=null;const put=(prio,score,b)=>{if(!best||prio>best.prio||(prio===best.prio&&score>best.score))best=Object.assign({prio,score},b);};
+  const ober=h.filter(c=>rankOf(c)===RO).length,unter=h.filter(c=>rankOf(c)===RU).length;
+  for(let s=0;s<4;s++){const T=h.filter(c=>G_SOLO[s].isT[c]).length;const aces=h.filter(c=>rankOf(c)===RA&&!G_SOLO[s].isT[c]).length;if(T>=7||(T>=6&&ober>=2&&ober+unter>=3&&aces>=1)||(T>=6&&ober>=3))put(3,T+ober,{type:'solo',suit:s});}
+  const aces=h.filter(c=>rankOf(c)===RA).length;
+  if(o.wenz&&(unter>=3&&aces>=2||unter===4||unter>=2&&h.indexOf(card(0,RU))>=0&&aces>=3))put(2,unter+aces,{type:'wenz'});
+  if(o.geier&&(ober>=3&&aces>=2&&ober+unter<5||ober>=2&&h.indexOf(card(0,RO))>=0&&aces>=3))put(2,ober+aces,{type:'geier'});
+  const T=h.filter(c=>G_SAU.isT[c]).length,hi=h.filter(c=>rankOf(c)===RO||rankOf(c)===RU).length;
+  if(T>=4&&hi>=2){
+    let cs=-1,len=9;
+    for(const s of [0,1,3]){if(h.indexOf(card(s,RA))>=0)continue;const n=h.filter(c=>!G_SAU.isT[c]&&suitOf(c)===s).length;if(n>0&&n<len){len=n;cs=s;}}
+    if(cs>=0)put(1,T,{type:'sau',suit:cs});
+  }
+  return best;
+}
+
+/* ---------- Ansagen ---------- */
+const SAU_NAME={0:'Eichel',1:'Gras',3:'Schellen'};
+function ansagen(hand,o){
+  const list=[{id:'weiter',type:'weiter',label:'Weiter',group:'Kein Spiel',ok:true}];
+  for(const s of [0,1,3]){
+    const hasAce=hand.indexOf(card(s,RA))>=0;
+    const hasSuit=hand.some(c=>suitOf(c)===s&&rankOf(c)!==RO&&rankOf(c)!==RU);
+    list.push({id:'sau'+s,type:'sau',suit:s,label:SAU_NAME[s],short:'Sauspiel '+SUITS[s],group:'Sauspiel auf die',ok:!hasAce&&hasSuit,
+      why:hasAce?'Du hast diese Sau selbst.':(!hasSuit?'Du brauchst eine Karte dieser Farbe (ohne Ober/Unter).':'')});
+  }
+  const nT=hand.filter(c=>G_SAU.isT[c]).length;
+  if(o.hochzeit)list.push({id:'hochzeit',type:'hochzeit',label:'Hochzeit',short:'Hochzeit',group:'Sauspiel auf die',ok:nT===1,why:nT===1?'':'Nur mit genau einem Trumpf.'});
+  const solos=[];
+  for(let s=0;s<4;s++)solos.push({id:'solo'+s,type:'solo',suit:s,label:SUITS[s],short:SUITS[s]+'-Solo',group:'Farbsolo',ok:true});
+  if(o.wenz)solos.push({id:'wenz',type:'wenz',label:'Wenz',short:'Wenz',group:'Wenz & Geier',ok:true});
+  if(o.geier)solos.push({id:'geier',type:'geier',label:'Geier',short:'Geier',group:'Wenz & Geier',ok:true});
+  list.push(...solos);
+  if(o.tout!==false)for(const a of solos)list.push(Object.assign({},a,{id:a.id+'T',tout:true,group:'Tout',short:a.short+' Tout'}));
+  list.forEach(a=>{if(!a.short)a.short=a.label;});
+  return list;
+}
+
+/* ---------- Zufall ---------- */
+function rng(seed){let a=seed>>>0;return ()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};}
+function shuffle(arr,r){for(let i=arr.length-1;i>0;i--){const j=Math.floor(r()*(i+1));const x=arr[i];arr[i]=arr[j];arr[j]=x;}return arr;}
+
+/* ---------- Analyse-Engine: Monte Carlo mit austauschbarem Bot ----------
+   Schnittstelle (für spätere Engines, z.B. openschafkopf als WASM):
+   engine.rankAnsagen(req) -> Iterator mit step(k) (true = fertig), progress(), results()
+   req = {hand:[8 Karten], seat:0..3 (0 = Vorhand), ansagen:[{id,type,suit,tout}], n, opts:{Tarife...}, bot, seed,
+          solver: optional (g, hands, st, seat, opts) -> Auszahlung in ct oder null; hier hängt openschafkopf (WASM) dran}
+   results(): {id: {n, wins, sn, sw, ln, lw, sum, sum2, ptsSum}}  (sum = Summe Gewinn in ct für dich)
+   Bot-Schnittstelle: bot.bestCard(view) -> Karte; view = {seat, hand, legal, game, trick, played, tricks, searched, voids, unseen, rel(seat)}
+*/
+function mcRankAnsagen(req){
+  const r=rng(req.seed),bot=bots[req.bot]||bots.regel;
+  const rest=[];for(let c=0;c<32;c++)if(req.hand.indexOf(c)<0)rest.push(c);
+  const games=req.ansagen.map(a=>{const g=a.type==='weiter'?null:makeGame(a.type,a.suit,req.seat);if(g&&a.tout)g.tout=true;return {a,g,key:a.type+(a.suit||0)};});
+  const res={};games.forEach(x=>res[x.a.id]={n:0,wins:0,sn:0,sw:0,ln:0,lw:0,sum:0,sum2:0,ptsSum:0,laufSum:0});
+  let done=0,finished=false;
+  /* Frühabbruch: Ansagen, die statistisch klar hinter der besten liegen, werden nicht weitergerechnet.
+     Prüfung alle raceEvery Verteilungen ab raceMin: obere Grenze (Mittel + z·Fehler) unter der unteren Grenze der besten -> raus. */
+  const race=req.race!==false,rMin=req.raceMin||200,rEvery=req.raceEvery||100,Z=req.raceZ||3;
+  games.forEach(x=>x.on=true);
+  function prune(){
+    const st=games.filter(x=>x.on).map(x=>{const q=res[x.a.id],m=q.sum/q.n,v=Math.max(0,q.sum2/q.n-m*m);return {x,m,se:Math.sqrt(v/q.n)};});
+    if(st.length<2){finished=true;return;}
+    const best=st.reduce((a,b)=>b.m>a.m?b:a),lb=best.m-Z*best.se;
+    for(const y of st)if(y!==best&&y.m+Z*y.se<lb){y.x.on=false;res[y.x.a.id].cut=done;}
+    if(games.filter(x=>x.on).length<2)finished=true;
+  }
+  return {
+    step(k){
+      for(let i=0;i<k&&done<req.n&&!finished;i++,done++){
+        if(race&&done>=rMin&&done%rEvery===0){prune();if(finished)break;}
+        shuffle(rest,r);
+        const hands=[[],[],[],[]];let p=0;
+        for(let s=0;s<4;s++){if(s===req.seat)hands[s]=req.hand.slice();else{hands[s]=rest.slice(p,p+8);p+=8;}}
+        const cache={};let over;
+        for(const x of games){
+          if(!x.on)continue;
+          const q=res[x.a.id];
+          if(x.a.type==='weiter'){const w=playWeiter(hands,req,bot);q.n++;q.sum+=w.net;q.sum2+=w.net*w.net;if(w.net>0)q.wins++;if(w.ramsch)q.ramsch=(q.ramsch||0)+1;continue;}
+          if(x.a.type==='sau'||x.a.type==='hochzeit'){ // ein Bot mit Solo, Wenz oder Geier überbietet dein Sauspiel
+            if(over===undefined)over=overbid(hands,req,bot);
+            if(over){q.n++;q.sum+=over.net;q.sum2+=over.net*over.net;if(over.net>0)q.wins++;q.over=(q.over||0)+1;continue;}
+          }
+          let H=hands;
+          if(x.a.type==='hochzeit'){const hz=hochzeitHands(hands,req.seat);H=hz.hands;x.g.partner=hz.partner;}
+          const st=cache[x.key]||(cache[x.key]=playGame(x.g,H,bot));
+          const sc=scoreGame(x.g,H,st,req.opts);
+          if(req.solver){ // openschafkopf rechnet das Endspiel; Schneider/Schwarz aus der Auszahlung zurückrechnen
+            const v=req.solver(x.g,H,st,req.seat,req.opts);
+            if(v==null)req.fails=(req.fails||0)+1;
+            else if(v!==sc.net){
+              const o=req.opts,mult=(isSoloType(x.g.type)?3:1)*(x.g.tout?2:1),base=isSoloType(x.g.type)?o.tSolo:o.tSau;
+              const rem=Math.abs(v)/mult-base-sc.lauf*o.tSchneider;
+              sc.net=v;sc.win=v>0;sc.schneider=!x.g.tout&&rem>=o.tSchneider-0.01;sc.schwarz=!x.g.tout&&rem>=2*o.tSchneider-0.01;
+            }
+          }
+          q.n++;q.sum+=sc.net;q.sum2+=sc.net*sc.net;q.ptsSum+=sc.dp;q.laufSum+=sc.lauf;
+          if(sc.win){q.wins++;if(sc.schneider)q.sn++;if(sc.schwarz)q.sw++;}
+          else{if(sc.schneider)q.ln++;if(sc.schwarz)q.lw++;}
+        }
+      }
+      return finished||done>=req.n;
+    },
+    progress(){return finished?1:done/req.n;},
+    results(){if(req.fails)res._fails=req.fails;return res;}
+  };
+}
+function hochzeitHands(hands,D){ // der Mitspieler mit den meisten Trümpfen nimmt an und tauscht seine schlechteste Karte gegen deinen Trumpf
+  let P=-1,best=-1;
+  for(let i=1;i<4;i++){const s=(D+i)%4,n=hands[s].filter(c=>G_SAU.isT[c]).length;if(n>best){best=n;P=s;}}
+  const H=hands.map(h=>h.slice()),t=H[D].find(c=>G_SAU.isT[c]);
+  const nonT=H[P].filter(c=>!G_SAU.isT[c]),pool=nonT.length?nonT:H[P];
+  const give=pool.slice().sort((a,b)=>keepCost(G_SAU,a,H[P])-keepCost(G_SAU,b,H[P]))[0];
+  H[D].splice(H[D].indexOf(t),1,give);H[P].splice(H[P].indexOf(give),1,t);
+  return {hands:H,partner:P};
+}
+function payoff(g,hands,st,seat,req){ // Auszahlung für einen Platz; mit req.solver (openschafkopf) wird das Endspiel exakt gerechnet
+  if(req.solver){const v=req.solver(g,hands,st,seat,req.opts);if(v!=null)return v;req.fails=(req.fails||0)+1;}
+  if(g.type==='ramsch')return scoreRamsch(st,req.opts)[seat];
+  return netFor(g,st,scoreGame(g,hands,st,req.opts),seat);
+}
+function overbid(hands,req,bot){
+  let bb=null,bs=-1;
+  for(let s=0;s<4;s++){if(s===req.seat)continue;const b=botBid(hands[s],req.opts);if(b&&b.prio>=2&&(!bb||b.prio>bb.prio)){bb=b;bs=s;}}
+  if(!bb)return null;
+  const g=makeGame(bb.type,bb.suit,bs),st=playGame(g,hands,bot);
+  return {net:payoff(g,hands,st,req.seat,req)};
+}
+function playWeiter(hands,req,bot){ // du sagst weiter: spielt ein Bot? Sonst Ramsch (oder zusammenwerfen)
+  let bb=null,bs=-1;
+  for(let s=0;s<4;s++){
+    if(s===req.seat)continue;
+    const b=botBid(hands[s],req.opts);
+    if(b&&(!bb||b.prio>bb.prio)){bb=b;bs=s;}
+  }
+  if(bb){const g=makeGame(bb.type,bb.suit,bs),st=playGame(g,hands,bot);return {net:payoff(g,hands,st,req.seat,req)};}
+  if(req.opts.ramsch===false)return {net:0};
+  const g=makeGame('ramsch',0,-1),st=playGame(g,hands,bot);
+  return {net:payoff(g,hands,st,req.seat,req),ramsch:true};
+}
+const OSK_SUIT=['eichel','gras','herz','schell'];
+function oskRule(g){ // Spielbeschreibung im Format von openschafkopf
+  if(g.type==='ramsch')return 'ramsch';
+  if(g.type==='sau')return `sauspiel ${OSK_SUIT[g.suit]} von ${g.declarer}`;
+  if(g.type==='solo')return `${OSK_SUIT[g.suit]} solo${g.tout?' tout':''} von ${g.declarer}`;
+  return `${g.type}${g.tout?' tout':''} von ${g.declarer}`;
+}
+const toOsk=c=>(c&~7)|(7-(c&7)); // openschafkopf zählt Schläge von der Sau abwärts
+const engines={'js-mc':{name:'Monte Carlo (JS)',rankAnsagen:mcRankAnsagen}};
+
+return {SUITS,RANKS,RNAME,PTS,R7,R8,R9,RU,RO,RK,R10,RA,suitOf,rankOf,pts,card,cardName,makeGame,legal,playGame,scoreGame,scoreRamsch,botBid,ansagen,oskRule,toOsk,bots,engines,rng,shuffle};
+})();
+</script>
+
+<!-- ======================= OBERFLÄCHE ======================= -->
+<script>
+{
+const $=id=>document.getElementById(id);
+const {SUITS,RANKS,RU,RO,RA,R10,suitOf,rankOf,card,cardName}=SK;
+const ICON=[
+ '<svg viewBox="0 0 24 24"><rect x="11.2" y="1" width="1.6" height="3.5" fill="#5b3b12"/><path d="M6.5 10h11c0 5-2.6 10-5.5 11.5C9.1 20 6.5 15 6.5 10z" fill="#c98a2b" stroke="#6b4a1e" stroke-width=".8"/><path d="M4.5 10.5c0-3.8 3.3-6.5 7.5-6.5s7.5 2.7 7.5 6.5z" fill="#6b4a1e"/><path d="M6 8.5h12M7 6.5h10" stroke="#8c6a35" stroke-width=".7"/></svg>',
+ '<svg viewBox="0 0 24 24"><path d="M12 1.5C5.5 7 4.8 13.5 8 18.5c1.2 1.9 2.6 3 4 4 1.4-1 2.8-2.1 4-4 3.2-5 2.5-11.5-4-17z" fill="#2e8b3a" stroke="#1a5a23" stroke-width=".8"/><path d="M12 4v18M12 9l-3-2.5M12 9l3-2.5M12 13l-3.5-2.5M12 13l3.5-2.5M12 17l-3-2M12 17l3-2" stroke="#c9ecb8" stroke-width=".8" fill="none"/></svg>',
+ '<svg viewBox="0 0 24 24"><path d="M12 21.5s-7.8-4.7-9.7-9.5C.8 8 3.2 4 7 4c2.3 0 3.8 1.3 5 3.1C13.2 5.3 14.7 4 17 4c3.8 0 6.2 4 4.7 8-1.9 4.8-9.7 9.5-9.7 9.5z" fill="#d0242b" stroke="#8d1015" stroke-width=".8"/></svg>',
+ '<svg viewBox="0 0 24 24"><circle cx="12" cy="4" r="1.8" fill="none" stroke="#7a4a00" stroke-width="1.2"/><circle cx="12" cy="13.5" r="8" fill="#eab21a" stroke="#7a4a00" stroke-width=".9"/><path d="M4.2 11.5h15.6v3H4.2z" fill="#b5370f"/><path d="M12 17v4" stroke="#5a3200" stroke-width="1.4"/><circle cx="12" cy="17.5" r="1.5" fill="#5a3200"/></svg>'
+];
+const SAU_ORDER=SK.makeGame('sau',0,0);
+function sortHand(h){return h.slice().sort((a,b)=>SAU_ORDER.str[b]+(SAU_ORDER.isT[b]?0:-suitOf(b)*20)-(SAU_ORDER.str[a]+(SAU_ORDER.isT[a]?0:-suitOf(a)*20)));}
+function cardHTML(c,cls){
+  const r=RANKS[rankOf(c)];
+  return `<div class="card ${cls||''}" data-c="${c}" title="${cardName(c)}"><span class="r">${r}</span>${ICON[suitOf(c)]}<span class="nm">${cardName(c).replace('-','<br>')}</span><span class="r2">${r}</span></div>`;
+}
+const POSN=['Platz 1','Platz 2','Platz 3','Platz 4'];
+const DEF={engine:'stark',klopf:'0',wenz:true,geier:true,tout:true,ramsch:true,tSau:10,tHochzeit:10,tSolo:50,tWenz:50,tGeier:50,tRamsch:10,tSchneider:10,tSchwarz:20,tLauf:10,laufMin:3,laufMinWG:2,nSim:'1500',pos:'r',bot:'regel'};
+let S=Object.assign({},DEF),stats={hands:0,hits:0,lost:0};
+try{Object.assign(S,JSON.parse(localStorage.getItem('sk-set')||'{}'));stats=Object.assign(stats,JSON.parse(localStorage.getItem('sk-stats')||'{}'));}catch(e){}
+const save=()=>{try{localStorage.setItem('sk-set',JSON.stringify(S));localStorage.setItem('sk-stats',JSON.stringify(stats));}catch(e){}};
+
+let st={hand:[],seat:0,seed:1,choice:null,revealed:false,counted:false};
+let toutShown=false,list=[],results=null,running=null,worker=null,simKey='';
+
+/* ---------- settings ---------- */
+const NUMS=['tSau','tSolo','tRamsch','tWenz','tGeier','tSchneider','tSchwarz','tLauf','laufMin','laufMinWG'];
+$('bot').innerHTML=Object.entries(SK.bots).map(([k,b])=>`<option value="${k}">${b.name}</option>`).join('');
+function loadSettings(){$('optWenz').checked=S.wenz;$('optGeier').checked=S.geier;$('optTout').checked=S.tout;$('optKlopf').value=String(S.klopf===true?1:S.klopf===false?0:S.klopf);$('optRamsch').checked=S.ramsch;NUMS.forEach(k=>$(k).value=S[k]);$('nSim').value=S.nSim;$('pos').value=S.pos;$('bot').value=S.bot;$('engineSel').value=S.engine;}
+function readSettings(){S.wenz=$('optWenz').checked;S.geier=$('optGeier').checked;S.tout=$('optTout').checked;S.klopf=$('optKlopf').value;S.ramsch=$('optRamsch').checked;NUMS.forEach(k=>{const x=parseFloat($(k).value);S[k]=isNaN(x)?DEF[k]:x;});S.nSim=$('nSim').value;S.pos=$('pos').value;S.bot=$('bot').value;S.engine=$('engineSel').value;save();}
+$('settings').addEventListener('change',()=>{readSettings();list=SK.ansagen(st.hand,S);renderBids();startSim();});
+loadSettings();
+
+/* ---------- deal ---------- */
+function deal(hand,seat){
+  st.seed=(Math.random()*2**31)|0;
+  if(!hand){const d=[...Array(32).keys()];SK.shuffle(d,Math.random);hand=d.slice(0,8);}
+  st.hand=sortHand(hand);
+  st.seat=seat!=null?seat:(S.pos==='r'?Math.floor(Math.random()*4):+S.pos);
+  st.choice=null;st.revealed=false;st.counted=false;
+  render();startSim();
+}
+function render(){
+  $('hand').innerHTML=st.hand.map(c=>cardHTML(c,rankOf(c)===RO||rankOf(c)===RU?'tr':'')).join('');
+  $('seat').textContent=POSN[st.seat];
+  list=SK.ansagen(st.hand,S);renderBids();
+  $('result').classList.add('hidden');$('waitHint').classList.remove('hidden');
+  $('waitHint').innerHTML='<p class="sub">Wähle oben eine Ansage. Danach siehst du, welche Ansage bei vielen zufällig verteilten Gegnerkarten im Schnitt am meisten bringt.</p>';
+  document.body.classList.remove('rev');
+}
+function renderBids(){
+  const groups=[...new Set(list.map(a=>a.group))];
+  const btn=a=>`<button class="bid${st.choice===a.id?' sel':''}" data-id="${a.id}" ${(!a.ok||st.revealed)?'disabled':''} title="${a.why||''}">${a.label}</button>`;
+  const toutOpen=toutShown||list.some(a=>a.tout&&a.id===st.choice);
+  $('bids').innerHTML=groups.map(g=>g==='Tout'
+    ?`<details class="grp tout"${toutOpen?' open':''}><summary class="gl">Tout ansagen (alle Stiche, doppelt)</summary><div class="bb">${list.filter(a=>a.group===g).map(btn).join('')}</div></details>`
+    :`<div class="grp"><span class="gl">${g}</span><div class="bb">${list.filter(a=>a.group===g).map(btn).join('')}</div></div>`).join('');
+  const td=$('bids').querySelector('.tout');if(td)td.addEventListener('toggle',()=>{toutShown=td.open;});
+  if(st.revealed&&results)markBest();
+}
+$('bids').addEventListener('click',e=>{const b=e.target.closest('.bid');if(!b||b.disabled)return;st.choice=b.dataset.id;renderBids();reveal();});
+$('justShow').addEventListener('click',()=>{if(!st.revealed){st.choice=null;reveal();}});
+$('newHand').addEventListener('click',()=>deal());
+$('infoBtn').addEventListener('click',()=>{const h=$('progTxt').classList.toggle('hidden');$('infoBtn').setAttribute('aria-expanded',String(!h));});
+$('newHand2').addEventListener('click',()=>{deal();scrollTo({top:0});});
+
+/* ---------- simulation ---------- */
+function req(){
+  return {hand:st.hand,seat:st.seat,ansagen:list.filter(a=>a.ok).map(a=>({id:a.id,type:a.type,suit:a.suit,tout:!!a.tout})),
+    n:+S.nSim,opts:S,bot:S.bot,seed:st.seed,engine:S.engine,strongTop:4,nStrong:Math.round(+S.nSim*0.27)};
+}
+function startSim(){
+  if(S.engine==='stark'&&OSK.state==='lädt'){oskReady.then(()=>startSim());setProg(0);return;}
+  const r=req(),key=JSON.stringify(r)+OSK.state;
+  if(key===simKey&&(running||results))return;
+  simKey=key;results=null;stopSim();
+  setProg(0);
+  const engineSrc=$('engine').textContent;
+  const wsrc=engineSrc+';'+(OSK.glue||'')+';'+WORKER_MAIN;
+  try{
+    worker=new Worker(URL.createObjectURL(new Blob([wsrc],{type:'text/javascript'})));
+    const me=worker;running=true;
+    worker.onmessage=e=>{if(worker!==me)return;if(e.data.done){
+      const m=e.data,res=Object.assign({},m.res);strongInfo=null;
+      if(m.strong){strongInfo={ids:[],fails:m.strong._fails||0};for(const k in m.strong){if(k[0]==='_')continue;res[k]=m.strong[k];strongInfo.ids.push(k);}}
+      else if(m.err)strongInfo={err:m.err};
+      finish(res);} else setProg(e.data.p);};
+    worker.onerror=()=>{if(worker===me){worker=null;fallback(r);}};
+    worker.postMessage({req:r,wasm:S.engine==='stark'&&OSK.bytes?OSK.bytes:null});
+  }catch(err){worker=null;fallback(r);}
+}
+/* Worker: erst schnell alle Ansagen mit dem Regel-Bot, dann die besten nochmal mit openschafkopf */
+const WORKER_MAIN=`
+function oskSolver(){
+  return (g,hands,st,view,o)=>{
+    try{
+      const cards=new Uint8Array(32);hands.forEach((h,s)=>h.forEach((c,i)=>cards[s*8+i]=SK.toOsk(c)));
+      const played=new Uint8Array(16);let k=0;for(let t=0;t<4;t++)for(const x of st.tricks[t])played[k++]=SK.toOsk(x.card);
+      const v=wasm_bindgen.solve_endgame(SK.oskRule(g),o.tSchneider,g.type==='ramsch'?o.tRamsch:o.tSau,o.tSolo,cards,played,view);
+      return v===-2147483648?null:v;
+    }catch(e){return null;}
+  };
+}
+self.onmessage=e=>{
+  const req=e.data.req,wasm=e.data.wasm,share=wasm?0.3:1;
+  const it=SK.engines['js-mc'].rankAnsagen(req);let d=false;
+  while(!d){d=it.step(50);self.postMessage({p:it.progress()*share});}
+  const js=it.results();
+  if(!wasm){self.postMessage({done:true,res:js});return;}
+  try{wasm_bindgen.initSync({module:wasm});}catch(err){self.postMessage({done:true,res:js,err:String(err)});return;}
+  const top=Object.entries(js).filter(([id,q])=>id!=='weiter'&&id[0]!=='_').map(([id,q])=>[id,q.sum/q.n]).sort((a,b)=>b[1]-a[1]).slice(0,req.strongTop).map(x=>x[0]);
+  const ids=new Set(top.concat(['weiter']));
+  const req2=Object.assign({},req,{ansagen:req.ansagen.filter(a=>ids.has(a.id)),n:req.nStrong,seed:req.seed+1,solver:oskSolver(),raceMin:60,raceEvery:20});
+  const it2=SK.engines['js-mc'].rankAnsagen(req2);d=false;
+  while(!d){d=it2.step(10);self.postMessage({p:share+(1-share)*it2.progress()});}
+  self.postMessage({done:true,res:js,strong:it2.results()});
+};`;
+/* openschafkopf (WASM) laden: Glue-Code und Binärdatei liegen neben der Seite */
+const OSK={glue:null,bytes:null,state:'lädt'};
+const oskReady=Promise.all([fetch('sk_wasm.js').then(r=>{if(!r.ok)throw 0;return r.text();}),fetch('sk_wasm_bg.wasm').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer();})])
+  .then(([g,b])=>{OSK.glue=g;OSK.bytes=b;OSK.state='ok';},()=>{OSK.state='fehlt';});
+function fallback(r){
+  const it=SK.engines['js-mc'].rankAnsagen(r),key=simKey;running=true;
+  (function tick(){if(key!==simKey)return;const d=it.step(20);setProg(it.progress());if(d)finish(it.results());else setTimeout(tick,0);})();
+}
+function stopSim(){if(worker){worker.terminate();worker=null;}running=null;}
+function setProg(p){$('progBar').style.width=(p*100).toFixed(1)+'%';$('prog').classList.remove('hidden');
+  const strong=S.engine==='stark'&&OSK.state==='ok';
+  $('progTxt').textContent=p<1?(strong&&p>=0.3?`openschafkopf rechnet die besten Ansagen nach… ${Math.round(p*100)} %`:`Simulation läuft… ${Math.round(p*100)} %`)
+   :(strong?`Fertig: ${S.nSim} Verteilungen je Ansage, die besten 4 und Weiter mit openschafkopf nachgerechnet.`:`Fertig: ${S.nSim} Verteilungen je Ansage ausgespielt.`);
+  if(S.engine==='stark'&&OSK.state==='fehlt')$('progTxt').textContent+=' (openschafkopf konnte nicht geladen werden, nur Regel-Bot.)';
+  const done=p>=1;
+  $('prog').classList.toggle('hidden',done);
+  $('progShort').textContent=done?'':(strong&&p>=0.3?`openschafkopf rechnet nach… ${Math.round(p*100)} %`:`Rechnet… ${Math.round(p*100)} %`);
+  $('infoBtn').classList.toggle('hidden',!done);
+  if(!done){$('progTxt').classList.add('hidden');$('infoBtn').setAttribute('aria-expanded','false');}}
+let strongInfo=null;
+function finish(res){running=null;results=res;setProg(1);if(st.revealed){showResults();if(matchMedia('(max-width:700px)').matches)$('result').scrollIntoView({block:'start'});}}
+function reveal(){st.revealed=true;renderBids();if(results)showResults();else{$('waitHint').innerHTML='<p class="sub">Einen Moment, die Simulation rechnet noch…</p>';}
+  document.body.classList.add('rev');
+  if(matchMedia('(max-width:700px)').matches){const t=$(results?'result':'waitHint');requestAnimationFrame(()=>t.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'}));}}
+
+/* ---------- results ---------- */
+const ct=x=>(x>0?'+':x<0?'−':'')+Math.abs(x).toLocaleString('de-DE',{maximumFractionDigits:1,minimumFractionDigits:1})+' ct';
+const pc=x=>Math.round(x*100)+' %';
+function rows(){
+  return list.filter(a=>a.ok).map(a=>{
+    const q=results[a.id];if(!q)return null;
+    const f=2**(+S.klopf||0),ev0=q.sum/q.n,vr=Math.max(0,q.sum2/q.n-ev0*ev0),se=f*Math.sqrt(vr/q.n),ev=f*ev0;
+    return {a,q,ev,se,over:(q.over||0)/q.n,win:q.wins/q.n,sn:q.sn/q.n,sw:q.sw/q.n,ln:q.ln/q.n,pts:q.ptsSum/q.n,lauf:q.laufSum/q.n,ramsch:(q.ramsch||0)/q.n};
+  }).filter(Boolean).sort((x,y)=>y.ev-x.ev).filter((r,i)=>!r.a.tout||i===0||r.a.id===st.choice||r.win>=0.15);
+}
+function markBest(){const R=rows();const b=R[0];document.querySelectorAll('.bid').forEach(x=>x.classList.toggle('best',x.dataset.id===b.a.id));}
+function showResults(){
+  const R=rows(),best=R[0],mine=R.find(r=>r.a.id===st.choice);
+  markBest();
+  $('waitHint').classList.add('hidden');$('result').classList.remove('hidden');
+  const close=mine&&mine!==best&&(best.ev-mine.ev)<=2*Math.hypot(best.se,mine.se)+0.5;
+  const v=$('verdict');
+  if(!mine){v.className='verdict';v.textContent='Beste Ansage: '+best.a.short;}
+  else if(mine===best){v.className='verdict ok';v.textContent='Richtig: '+best.a.short+' ist die beste Ansage';}
+  else if(close){v.className='verdict ok';v.textContent='Fast gleichauf: '+mine.a.short+' und '+best.a.short;}
+  else{v.className='verdict no';v.textContent='Besser wäre '+best.a.short;}
+  $('verdictSub').textContent=mine?`Deine Wahl ${mine.a.short}: ${ct(mine.ev)} pro Spiel. Beste Ansage ${best.a.short}: ${ct(best.ev)}.`:`Erwartungswert ${ct(best.ev)} pro Spiel.`;
+  if(mine&&!st.counted){st.counted=true;stats.hands++;if(mine===best||close)stats.hits++;stats.lost+=Math.max(0,best.ev-mine.ev);save();}
+  const mx=Math.max(1,...R.map(r=>Math.abs(r.ev)));
+  $('rows').innerHTML=`<div class="row h"><span>Ansage</span><span class="n">Wert</span><span class="n">Gewinn</span><span class="n c5">Schneider</span></div>`+
+   R.map(r=>{const w=r.ev===0?0:Math.max(3,Math.abs(r.ev)/mx*100),neg=r.ev<0;
+    const osk=strongInfo&&strongInfo.ids&&strongInfo.ids.includes(r.a.id);
+    return `<div class="row b${neg?' neg':''}${r.a.id===st.choice?' me':''}" style="background:linear-gradient(270deg,var(--fill) ${w.toFixed(1)}%,var(--panel) ${w.toFixed(1)}%)"><span class="lb">${r.a.short}${osk?' <small class="osk" title="Mit openschafkopf nachgerechnet">OSK</small>':''}${r.q&&r.q.cut?'<br><small style="color:var(--mute);font-weight:400">früh aussortiert</small>':''}</span><span class="n"><span class="v ${r.ev>0?'p':r.ev<0?'m':''}">${ct(r.ev)}</span>${r.se?`<br><small style="color:var(--mute)">± ${r.se.toFixed(1)}</small>`:''}</span><span class="n">${pc(r.win)}</span><span class="n c5">${r.a.type==='weiter'||r.a.tout?'–':pc(r.sn)}</span></div>`;}).join('');
+  $('expl').innerHTML=explain(R,best,mine,close);
+  renderStats();
+}
+function renderStats(){
+  $('stats').innerHTML=[[stats.hands,'Hände bewertet'],[stats.hands?Math.round(stats.hits/stats.hands*100)+' %':'–','Treffer'],[stats.hands?(stats.lost/stats.hands).toLocaleString('de-DE',{maximumFractionDigits:1})+' ct':'–','Ø verschenkt je Hand']]
+   .map(([b,s])=>`<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');
+}
+$('resetStats').addEventListener('click',()=>{stats={hands:0,hits:0,lost:0};save();renderStats();});
+
+function feats(a){
+  const h=st.hand;
+  if(!a.type||a.type==='weiter')return null;
+  const g=SK.makeGame(a.type,a.suit,0);
+  const T=h.filter(c=>g.isT[c]);
+  const ober=h.filter(c=>rankOf(c)===RO).length,unter=h.filter(c=>rankOf(c)===RU).length;
+  const aces=h.filter(c=>!g.isT[c]&&rankOf(c)===RA);
+  const suits=[0,1,2,3].filter(s=>g.trumps.length<5||(a.type==='solo'?s!==a.suit:s!==2));
+  const blank=suits.filter(s=>!h.some(c=>!g.isT[c]&&suitOf(c)===s));
+  const spatz=h.filter(c=>!g.isT[c]&&rankOf(c)!==RA&&!(rankOf(c)===R10&&h.includes(card(suitOf(c),RA))));
+  let k=0;while(k<g.trumps.length&&h.includes(g.trumps[k]))k++;
+  let ohne=0;if(!k)while(ohne<g.trumps.length&&!h.includes(g.trumps[ohne]))ohne++;
+  return {g,T,ober,unter,aces,blank,spatz,k,ohne};
+}
+const nm=c=>cardName(c);
+const listDe=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' und '+a[a.length-1];
+function handLine(a,f){
+  const parts=[];
+  if(a.type==='wenz')parts.push(`${f.unter} Unter`);
+  else if(a.type==='geier')parts.push(`${f.ober} Ober`);
+  else parts.push(`${f.T.length} Trümpfe (${f.ober} Ober, ${f.unter} Unter)`);
+  parts.push(f.aces.length?`${f.aces.length===1?'eine freie Sau':f.aces.length+' freie Säue'} (${listDe(f.aces.map(nm))})`:'keine freie Sau');
+  if(f.blank.length)parts.push(`${f.blank.length===1?'eine Farbe':f.blank.length+' Farben'} frei (${listDe(f.blank.map(s=>SUITS[s]))})`);
+  if(f.spatz.length)parts.push(`${f.spatz.length} ${f.spatz.length===1?'Spatz':'Spatzen'} (Beikarten ohne Stich-Chance)`);
+  if(f.k)parts.push(`${f.k} ${f.k===1?'Laufender':'Laufende'} von oben`);else if(f.ohne>=3)parts.push(`„ohne ${f.ohne}“ (Laufende zählen auch gegen dich)`);
+  return listDe(parts);
+}
+const RULE={
+ sau:'Faustregel Sauspiel: ungefähr 4 Trümpfe, davon mindestens ein hoher (Ober oder Unter), und eine rufbare Farbe, in der du nicht zu lang bist.',
+ solo:'Faustregel Solo: Mit 7 Trümpfen fast immer. Mit 6 Trümpfen, wenn 2 bis 3 Ober dabei sind oder eine freie Sau. Mit 5 Trümpfen nur mit 3 oder mehr Obern und starken Beikarten.',
+ wenz:'Faustregel Wenz: mindestens 2 Unter (am besten mit dem Eichel-Unter) und lange Farben mit Sau und Zehn. Jede blanke Zehn oder jeder Spatz ist ein sicherer Gegnerstich.',
+ geier:'Faustregel Geier: wie beim Wenz, nur mit Obern: mindestens 2 Ober, möglichst der Eichel-Ober, und lange Farben mit Sau und Zehn.',
+ hochzeit:'Hochzeit: nur mit genau einem Trumpf. Du gibst ihn ab, ein Mitspieler nimmt an und spielt mit dir wie im Sauspiel. Mit starken Beikarten (Säue) lohnt sie sich fast immer.',
+ tout:'Faustregel Tout: nur ansagen, wenn du praktisch keinen Stich abgeben kannst, also die höchsten Trümpfe, keine Lücke dazwischen und keine Spatzen.',
+ weiter:'Faustregel: Ohne etwa 4 Trümpfe mit hohen Obern oder Untern lohnt sich meist kein eigenes Spiel. Weiter sagen kostet nichts.'
+};
+function explain(R,best,mine,close){
+  const out=[],second=R.find(r=>r!==best),tS=S;
+  const typeOf=r=>r.a.tout?'tout':r.a.type;
+  const isTeam=t=>t==='sau'||t==='hochzeit';
+  const wr=R.find(r=>r.a.id==='weiter');
+  if(best.a.id==='weiter'){
+    const top=R.find(r=>r.a.id!=='weiter');
+    out.push(`<p><b>Weiter ist hier am besten.</b> Mit Weiter kommst du im Schnitt auf ${ct(best.ev)}: In ${pc(best.ramsch)} der Fälle wird geramscht, sonst spielt ein anderer, und du bist Gegner oder gerufener Partner. Die beste eigene Ansage wäre ${top.a.short} mit ${ct(top.ev)} pro Spiel, gewonnen in ${pc(top.win)} der Simulationen.</p>`);
+    const near=(best.ev-top.ev)<=2*Math.hypot(best.se,top.se)+0.5;
+    const f=feats(top.a);if(f)out.push(`<p>Für ${top.a.short} hättest du ${handLine(top.a,f)}. ${near?'Das ist praktisch gleichwertig mit Weiter: Beides kannst du hier vertreten.':'Das reicht nicht.'}</p>`);
+  }else{
+    const f=feats(best.a);
+    out.push(`<p><b>${best.a.short}</b> gewinnt in ${pc(best.win)} der Simulationen, davon ${pc(best.sn)} mit Schneider. Du hast dafür ${handLine(best.a,f)}.</p>`);
+    if(wr)out.push(`<p>Zum Vergleich: Mit Weiter kämst du auf ${ct(wr.ev)}${wr.ramsch>0.005?` (Ramsch in ${pc(wr.ramsch)} der Fälle)`:''}, weil dann oft ein Mitspieler mit gutem Blatt spielt.</p>`);
+    const mult=isTeam(best.a.type)?'Im Sauspiel bekommst du den Tarif nur von einem Gegner.':'Weil alle drei Gegner zahlen, bringt ein gewonnenes Solo das Dreifache.';
+    out.push(`<p>${mult}${best.over>0.005?` In ${pc(best.over)} der Fälle hätte dich ein Mitspieler mit Solo, Wenz oder Geier überboten; das ist eingerechnet.`:''}</p>`);
+  }
+  if(second&&second.a.type!=='weiter'&&best.a.type!=='weiter'){
+    let why='';
+    if(best.a.tout&&!second.a.tout)why=` Dein Blatt ist so stark, dass du in ${pc(best.win)} der Fälle alle Stiche machst. Dann lohnt sich der doppelte Tarif.`;
+    else if(!best.a.tout&&second.a.tout)why=` Für ein Tout reicht es nicht: Alle Stiche machst du nur in ${pc(second.win)} der Fälle.`;
+    else if(!isTeam(best.a.type)&&isTeam(second.a.type)&&second.win>best.win)why=` Das ${second.a.short} gewinnt zwar öfter (${pc(second.win)}), bringt aber pro Sieg nur ${tS.tSau} ct statt dreimal ${best.a.type==='solo'?tS.tSolo:best.a.type==='wenz'?tS.tWenz:tS.tGeier} ct.`;
+    else if(isTeam(best.a.type)&&!isTeam(second.a.type))why=` Für ein ${second.a.short} reicht es nicht sicher genug: Es gewinnt nur in ${pc(second.win)} der Fälle, und ein verlorenes Solo kostet dreifach.`;
+    else if(best.a.type==='sau'&&second.a.type==='sau')why=` Welche Sau du rufst, macht ${ct(best.ev-second.ev).replace('+','')} Unterschied: Am besten rufst du in eine Farbe, in der du kurz bist, damit dein Partner schnell gefunden wird.`;
+    else if(best.a.type==='solo'&&second.a.type==='solo')why=` Als Trumpffarbe zählt die Farbe, in der du die meisten Karten hast, weil die Herz- oder Farbkarten dann zu Trümpfen werden statt Spatzen zu bleiben.`;
+    out.push(`<p>Zweitbeste Ansage: ${second.a.short} mit ${ct(second.ev)}.${why}</p>`);
+  }
+  if(mine&&mine!==best){
+    const f=mine.a.type?feats(mine.a):null;
+    out.push(`<p>${close?'Deine Wahl liegt im Rahmen der Messgenauigkeit gleichauf.':'Deine Wahl kostet im Schnitt '+ct(best.ev-mine.ev).replace('+','')+' pro Spiel.'} ${mine.a.type!=='weiter'?`${mine.a.short} gewinnt in ${pc(mine.win)} der Fälle${f?`, mit ${handLine(mine.a,f)}`:''}.`:(close?'':'Mit Weiter verschenkst du ein lohnendes Spiel.')}</p>`);
+  }
+  out.push(`<p class="rule">${RULE[typeOf(best)]}</p>`);
+  if(strongInfo&&strongInfo.ids)out.push(`<p class="note">Zeilen mit OSK wurden mit ${Math.round(+S.nSim*0.27)} Verteilungen von openschafkopf nachgerechnet: Die ersten 4 Stiche spielt der Regel-Bot, die letzten 4 Stiche spielt openschafkopf fehlerfrei aus. Diese Werte ersetzen die schnelle Schätzung. Die übrigen Zeilen stammen aus ${S.nSim} Verteilungen mit dem ${SK.bots[S.bot].name}.${strongInfo.fails?` (${strongInfo.fails} Spiele konnte openschafkopf nicht übernehmen, dort zählt der Regel-Bot.)`:''}</p>`);
+  else out.push(`<p class="note">Geschätzt mit ${S.nSim} Verteilungen je Ansage und dem ${SK.bots[S.bot].name}. Werte hinter ± sind der statistische Fehler.</p>`);
+  return out.join('');
+}
+
+/* ---------- picker ---------- */
+let pickSel=[];
+function openPicker(){pickSel=st.hand.slice();drawPicker();$('picker').classList.remove('hidden');}
+function drawPicker(){
+  const all=[];for(const s of [0,1,2,3])for(const r of [4,3,7,6,5,2,1,0])all.push(card(s,r));
+  $('pgrid').innerHTML=all.map(c=>cardHTML(c,pickSel.includes(c)?'on':'')).join('');
+  $('pickInfo').textContent=`${pickSel.length} von 8 Karten gewählt.`;$('pickOk').disabled=pickSel.length!==8;
+}
+$('pgrid').addEventListener('click',e=>{const el=e.target.closest('.card');if(!el)return;const c=+el.dataset.c;const i=pickSel.indexOf(c);if(i>=0)pickSel.splice(i,1);else if(pickSel.length<8)pickSel.push(c);drawPicker();});
+$('pickOk').addEventListener('click',()=>{$('picker').classList.add('hidden');deal(pickSel);});
+$('pickCancel').addEventListener('click',()=>$('picker').classList.add('hidden'));
+$('enterHand').addEventListener('click',openPicker);
+addEventListener('keydown',e=>{if(e.key==='Escape')$('picker').classList.add('hidden');});
+
+/* ---------- start, mit Wiederherstellung nach Neuladen ---------- */
+renderStats();
+function start(d){
+  if(d&&Array.isArray(d.hand)&&d.hand.length===8){st=Object.assign(st,d);st.counted=true;render();startSim();if(st.revealed)reveal();}
+  else deal();
+}
+window.claude?.hot?.snapshot?.(()=>({hand:st.hand,seat:st.seat,seed:st.seed,choice:st.choice,revealed:st.revealed}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
+</body>
+</html>
