@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Schafkopf-Ansagetrainer</title>
 <meta name="claude:search" content="Ein Lerntool für Schafkopf mit kurzem Blatt: Man bekommt eine zufällige Hand mit 8 Karten, wählt eine Ansage wie Sauspiel, Farbsolo, Wenz oder Geier und sieht danach, welche Ansage laut Monte-Carlo-Simulation den höchsten Erwartungswert hat. Karten liegen auf grünem Filz, darunter Balken mit Erwartungswert und Gewinnquote je Ansage samt Erklärung. Ähnlich einem Bridge- oder Skat-Reizbewertungs-Trainer.">
 <link rel="manifest" href="manifest.webmanifest">
@@ -10,6 +10,7 @@
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Schafkopf">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -27,7 +28,10 @@ h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margi
 button,input,select{font:inherit}
 .wrap{max-width:1240px;margin:0 auto;padding:0 18px}
 /* felt table */
-.table{background:radial-gradient(ellipse at 50% 30%,var(--felt),var(--felt2));color:var(--feltInk);padding:22px 0 26px}
+.table{background:radial-gradient(ellipse at 50% 30%,var(--felt),var(--felt2));color:var(--feltInk);padding:calc(22px + env(safe-area-inset-top)) 0 26px}
+/* Statusleiste (iPhone, Web-App): fester grüner Streifen, damit nichts darunter durchscrollt */
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--felt2);z-index:10}
+.wrap{padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right))}
 .top{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:baseline;justify-content:space-between}
 .top h1{font-size:clamp(32px,5vw,48px)}
 .seat{font-weight:600;background:rgba(255,255,255,.12);border-radius:99px;padding:4px 14px;font-size:15px}
@@ -109,8 +113,8 @@ pre{overflow-x:auto;background:var(--panel);padding:12px;border-radius:8px;font-
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 /* Handy */
 @media(max-width:700px){
- .wrap{padding:0 12px}
- .table{padding:12px 0 16px}
+ .wrap{padding:0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left))}
+ .table{padding:calc(12px + env(safe-area-inset-top)) 0 16px}
  .top{flex-wrap:nowrap;align-items:center}
  .top h1{font-size:24px}
  .seat{font-size:13px;padding:3px 10px;white-space:nowrap}
