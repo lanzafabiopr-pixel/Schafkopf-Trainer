@@ -6,7 +6,7 @@
 <title>Schafkopf-Ansagetrainer</title>
 <meta name="claude:search" content="Ein Lerntool für Schafkopf mit kurzem Blatt: Man bekommt eine zufällige Hand mit 8 Karten, wählt eine Ansage wie Sauspiel, Farbsolo, Wenz oder Geier und sieht danach, welche Ansage laut Monte-Carlo-Simulation den höchsten Erwartungswert hat. Karten liegen auf grünem Filz, darunter Balken mit Erwartungswert und Gewinnquote je Ansage samt Erklärung. Ähnlich einem Bridge- oder Skat-Reizbewertungs-Trainer.">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#174a33">
+<meta name="theme-color" content="#0f3524">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -22,8 +22,8 @@
 --line:light-dark(#e0d5bd,#2c3530);--blue:light-dark(#1d5fa8,#6aa8ee);--red:light-dark(#c62828,#ff6b62);--pos:light-dark(#1f7a3d,#5fd08a);--gold:#f2b632}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html{overflow-x:clip}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+html{overflow-x:clip;background:#0f3524}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
 button,input,select{font:inherit}
 .wrap{max-width:1240px;margin:0 auto;padding:0 18px}
@@ -899,6 +899,6 @@ window.claude?.hot?.snapshot?.(()=>({hand:st.hand,seat:st.seat,seed:st.seed,choi
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>
-<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
+<script>if("serviceWorker" in navigator)addEventListener("load",()=>{navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")r.update().catch(()=>{});});}).catch(()=>{});let had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had)location.reload();had=true;});});</script>
 </body>
 </html>
